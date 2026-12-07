@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone Lifeguard · CEE 5810 final project</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  window.MathJax = { tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] }, svg: { fontCache: "global" } };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>Drone Lifeguard</b><span>CEE 5810 Robot Perception · Ammar Syed &amp; Gal Alon</span></div>
+  <nav class="tabs">
+    <a href="#demo" data-tab="demo">Live demo</a>
+    <a href="#results" data-tab="results">Results</a>
+  </nav>
+</header>
+
+<!-- ======================================================= LIVE DEMO -->
+<div class="page" id="page-demo">
+  <aside class="ctrl">
+    <div class="group">
+      <h3>Presets</h3>
+      <div class="presets">
+        <button class="wide" data-preset="baseline">Baseline (report's showcase run)</button>
+        <button data-preset="highsun">High sun 75°</button>
+        <button data-preset="behind">Sun behind beach</button>
+        <button data-preset="rough">Rough sea 1.5 m</button>
+        <button data-preset="wind">Wind 10 m/s</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>Conditions</h3>
+      <div class="field"><label for="in-el"><span>Sun elevation</span> <output id="out-el">35°</output></label>
+        <input type="range" id="in-el" min="15" max="75" step="5" value="35"></div>
+      <div class="field"><label for="in-az">Sun position</label>
+        <select id="in-az"><option value="90">Out over the water (worst case)</option><option value="270">Behind the beach</option></select></div>
+      <div class="field"><label for="in-wind"><span>Wind</span> <output id="out-wind">6 m/s</output></label>
+        <input type="range" id="in-wind" min="0" max="12" step="1" value="6"></div>
+      <div class="field"><label for="in-hs"><span>Wave height H<sub>s</sub></span> <output id="out-hs">0.8 m</output></label>
+        <input type="range" id="in-hs" min="0.3" max="1.5" step="0.1" value="0.8"></div>
+      <div class="field"><label for="in-seed">Seed (which swimmers, wind and onset)</label>
+        <div class="seedrow"><input type="number" id="in-seed" value="1004" min="0" max="999999"><button id="seed-rand" title="Pick a random seed">Random</button></div></div>
+      <button id="run-btn">Run mission</button>
+      <p class="note" id="run-note">Each run calls the real Python simulator. All four drones get the same swimmers, wind and onset time, so the comparison is fair.</p>
+    </div>
+    <div class="group">
+      <h3>Legend</h3>
+      <ul class="legend">
+        <li><span class="sw tri"></span>drone (trail in its method color)</li>
+        <li><span class="sw" style="background:rgba(37,125,224,0.28);border:1px solid #257de0"></span>camera footprint on the water</li>
+        <li><span class="sw" style="background:linear-gradient(90deg,#efedf5,#6a51a3)"></span>belief: where the swimmer might be</li>
+        <li><span class="sw" style="background:#fff;border:1px solid #d8dde3"></span>sun glare (G &gt; 0.5)</li>
+        <li><span class="sw line"></span>edge of the glare</li>
+        <li><span class="sw dot" style="background:#8a8f96"></span>swimmer</li>
+        <li><span class="sw dot" style="background:#d64545"></span>swimmer in distress</li>
+        <li><span class="sw ring"></span>detection (real or false)</li>
+      </ul>
+      <p class="note">Click a panel to make it big, click again to go back. Space = play/pause, arrow keys = skip 5 s.</p>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="stage-top">
+      <div id="clock">t = 0 s <span class="sub">· press Run mission</span></div>
+      <div class="play">
+        <button id="play-btn">Play</button>
+        <button id="restart-btn" title="Back to t = 0">Restart</button>
+        <div class="speeds">
+          <button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="4" class="on">4x</button><button data-speed="8">8x</button>
+        </div>
+        <input type="range" id="scrub" min="0" max="100" step="0.1" value="0">
+        <span id="tlabel">0 / 0 s</span>
+      </div>
+    </div>
+    <div class="panels" id="panels"></div>
+    <div class="results-strip" id="results-strip"></div>
+  </section>
+</div>
+
+<!-- ======================================================= RESULTS -->
+<div class="page" id="page-results">
+  <div class="doc">
+    <nav class="toc" id="toc-results">
+      <b>Results</b>
+      <a href="#results/baseline">Baseline comparison</a>
+      <a href="#results/sweeps">Sun, waves and wind</a>
+      <a href="#results/glare">Does the glare model help?</a>
+      <a href="#results/mission">One mission up close</a>
+      <a href="#results/limits">Limitations</a>
+      <a href="#results/video">Demo video</a>
+    </nav>
+    <article>
+      <h1>Results</h1>
+      <p class="lead">All numbers are from <code>results/</code> and the report. 100 missions per method per scenario.</p>
+
+      <section id="results-baseline">
+        <h2>Baseline: sun 35° over the water, wind 6 m/s, waves 0.8 m</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="n">91%</div><div class="l">planner found within 60 s</div></div>
+          <div class="kpi"><div class="n">33%</div><div class="l">lawnmower within 60 s</div></div>
+          <div class="kpi"><div class="n">20%</div><div class="l">fixed hover within 60 s</div></div>
+          <div class="kpi"><div class="n">15.6 s</div><div class="l">planner median TTD (lawnmower 78.4 s)</div></div>
+        </div>
+        <table class="t">
+          <tr><th>Method</th><th class="num">Found</th><th class="num">≤ 60 s</th><th class="num">Median TTD [IQR] (s)</th><th class="num">Mean TTD [95% CI] (s)</th><th class="num">False alarms / mission</th><th class="num">Target looks in glare</th></tr>
+          <tr><td>Planner (ours)</td><td class="num">1.00</td><td class="num">0.91</td><td class="num">15.6 [6.9, 33.3]</td><td class="num">24.0 [19.5, 29.3]</td><td class="num">0.35</td><td class="num">2%</td></tr>
+          <tr><td>Planner, no glare model</td><td class="num">0.97</td><td class="num">0.84</td><td class="num">19.7 [7.0, 29.3]</td><td class="num">34.6 [25.8, 44.7]</td><td class="num">0.39</td><td class="num">11%</td></tr>
+          <tr><td>Lawnmower</td><td class="num">0.84</td><td class="num">0.33</td><td class="num">78.4 [42.3, 133.0]</td><td class="num">113.7 [97.9, 128.8]</td><td class="num">0.08</td><td class="num">13%</td></tr>
+          <tr><td>Fixed hover</td><td class="num">0.30</td><td class="num">0.20</td><td class="num">30.0 [12.1, 109.8]</td><td class="num">187.3 [170.0, 204.2]</td><td class="num">0.08</td><td class="num">46%</td></tr>
+        </table>
+        <p><small>Mean TTD counts misses as 240 s. The hover's median is over the 30% it found.</small></p>
+        <figure><img src="/figures/fig_cdf.png" alt="CDF"><figcaption>Fraction of missions found against time since onset.</figcaption></figure>
+        <ul>
+          <li>The <b>planner</b> found the swimmer in all 100 missions. Planner against lawnmower: $p \approx 6\times10^{-21}$.</li>
+          <li>The <b>lawnmower</b> has the best per-look miss rate (it looks straight down from close up) but spends most of its time where the swimmer isn't. It missed 16% of missions.</li>
+          <li>The <b>fixed hover</b> stares into the glint: 46% of its looks at the target are in glare, and it misses 97% of the looks with the target in view. That is the lifeguard-tower problem we set out to model.</li>
+          <li>The planner's per-look miss rate is 74%. It prefers wide oblique looks at about 70 m ($f_r \approx 0.69$, $f_w \approx 0.38$; the lawnmower's are at 32 m) and only closes in after a hit.</li>
+          <li>The planner has more false alarms (0.35 against 0.08 per mission) because it re-checks every hit, so a normal swimmer who keeps getting misclassified gets more chances to be flagged. The filter assumes false alarms are independent between looks, and a persistent false target breaks that.</li>
+        </ul>
+      </section>
+
+      <section id="results-sweeps">
+        <h2>Sun, waves and wind (nine scenarios)</h2>
+        <figure><img src="/figures/fig_sweeps.png" alt="Sweeps"><figcaption>Probability of detection within 60 s, mean TTD (misses = 240 s) and false declarations per mission.</figcaption></figure>
+        <table class="t">
+          <tr><th>Scenario</th><th class="num">Planner</th><th class="num">No glare model</th><th class="num">Lawnmower</th><th class="num">Hover</th><th class="num">p (vs no glare)</th><th class="num">p (vs lawnmower)</th></tr>
+<tr><td>Baseline (sun 35°, over water)</td><td>24.0 <small>[19.5, 29.3]</small><br><small>91% ≤ 60 s</small></td><td>34.6 <small>[25.8, 44.7]</small><br><small>84% ≤ 60 s</small></td><td>113.7 <small>[97.9, 128.8]</small><br><small>33% ≤ 60 s</small></td><td>187.3 <small>[170.0, 204.2]</small><br><small>20% ≤ 60 s</small></td><td>0.120</td><td>6e-21</td></tr>
+<tr><td>Sun 15°</td><td>24.4 <small>[20.3, 29.3]</small><br><small>90% ≤ 60 s</small></td><td>27.0 <small>[20.9, 34.2]</small><br><small>89% ≤ 60 s</small></td><td>91.9 <small>[78.6, 105.6]</small><br><small>42% ≤ 60 s</small></td><td>162.1 <small>[143.8, 181.2]</small><br><small>27% ≤ 60 s</small></td><td>0.644</td><td>2e-16</td></tr>
+<tr><td>Sun 60°</td><td>24.8 <small>[19.3, 31.3]</small><br><small>95% ≤ 60 s</small></td><td>38.8 <small>[30.8, 47.3]</small><br><small>77% ≤ 60 s</small></td><td>178.4 <small>[161.2, 195.1]</small><br><small>17% ≤ 60 s</small></td><td>174.6 <small>[157.7, 192.4]</small><br><small>24% ≤ 60 s</small></td><td>0.032</td><td>6e-27</td></tr>
+<tr><td>Sun 75°</td><td>26.8 <small>[22.3, 31.7]</small><br><small>92% ≤ 60 s</small></td><td>30.8 <small>[24.5, 37.9]</small><br><small>87% ≤ 60 s</small></td><td>216.3 <small>[203.3, 227.9]</small><br><small>5% ≤ 60 s</small></td><td>138.9 <small>[118.1, 159.7]</small><br><small>40% ≤ 60 s</small></td><td>0.451</td><td>7e-34</td></tr>
+<tr><td>Sun behind the beach</td><td>24.8 <small>[18.0, 32.4]</small><br><small>93% ≤ 60 s</small></td><td>23.5 <small>[17.5, 30.1]</small><br><small>92% ≤ 60 s</small></td><td>112.4 <small>[96.8, 126.5]</small><br><small>32% ≤ 60 s</small></td><td>132.9 <small>[112.6, 153.6]</small><br><small>41% ≤ 60 s</small></td><td>0.551</td><td>1e-21</td></tr>
+<tr><td>Waves H<sub>s</sub> = 0.3 m</td><td>14.4 <small>[11.4, 17.5]</small><br><small>97% ≤ 60 s</small></td><td>26.4 <small>[19.2, 35.3]</small><br><small>90% ≤ 60 s</small></td><td>109.8 <small>[94.2, 124.8]</small><br><small>35% ≤ 60 s</small></td><td>177.5 <small>[158.7, 195.5]</small><br><small>23% ≤ 60 s</small></td><td>0.004</td><td>3e-26</td></tr>
+<tr><td>Waves H<sub>s</sub> = 1.5 m</td><td>48.1 <small>[38.2, 59.6]</small><br><small>78% ≤ 60 s</small></td><td>50.5 <small>[40.2, 61.7]</small><br><small>76% ≤ 60 s</small></td><td>120.8 <small>[105.6, 135.7]</small><br><small>30% ≤ 60 s</small></td><td>204.4 <small>[189.5, 219.1]</small><br><small>14% ≤ 60 s</small></td><td>0.305</td><td>4e-13</td></tr>
+<tr><td>Wind 2 m/s</td><td>23.3 <small>[19.0, 28.2]</small><br><small>95% ≤ 60 s</small></td><td>24.0 <small>[19.1, 29.7]</small><br><small>94% ≤ 60 s</small></td><td>87.7 <small>[75.0, 99.6]</small><br><small>44% ≤ 60 s</small></td><td>172.8 <small>[155.2, 191.5]</small><br><small>23% ≤ 60 s</small></td><td>0.666</td><td>9e-18</td></tr>
+<tr><td>Wind 10 m/s</td><td>37.4 <small>[29.7, 45.9]</small><br><small>86% ≤ 60 s</small></td><td>53.2 <small>[42.5, 65.1]</small><br><small>75% ≤ 60 s</small></td><td>130.7 <small>[114.5, 146.2]</small><br><small>24% ≤ 60 s</small></td><td>212.2 <small>[198.7, 224.9]</small><br><small>10% ≤ 60 s</small></td><td>0.067</td><td>7e-19</td></tr>
+        </table>
+        <p><small>Mean TTD in seconds (misses = 240 s) with 95% bootstrap CI. p-values are one-sided Mann–Whitney for "Planner (ours) is faster".</small></p>
+        <ul>
+          <li>The planner beat the lawnmower in every scenario ($p < 10^{-12}$), and the environment moved the baselines much more than it moved the planner.</li>
+          <li>The lawnmower depends heavily on sun elevation, because with a nadir camera the specular point is only $h\cot\varepsilon$ ahead. Within 60 s it drops from 42% at 15° to 5% at 75°, where 89% of its target looks are in glare.</li>
+          <li>The hover improves when the sun rises above its view (40% at 75°) or moves behind the beach (41%).</li>
+          <li>Big waves hurt everyone. Strong wind costs the planner about 13 s on average: wider glint, tilt-shifted FOV, more whitecap false alarms.</li>
+        </ul>
+      </section>
+
+      <section id="results-glare">
+        <h2>Does the glare model help?</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="n">0% vs 42%</div><div class="l">oblique looks within ±45° of the sun (aware vs blind)</div></div>
+          <div class="kpi"><div class="n">2% vs 11%</div><div class="l">target looks lost in glare</div></div>
+          <div class="kpi"><div class="n">24.0 vs 34.6 s</div><div class="l">baseline mean TTD (p = 0.12)</div></div>
+          <div class="kpi"><div class="n">13×</div><div class="l">more probability on the truth (aware filter, hover data)</div></div>
+        </div>
+        <figure><img src="/figures/fig_sun_pointing.png" alt="Sun pointing"><figcaption>Camera azimuth relative to the sun for every oblique look in the 100 baseline missions.</figcaption></figure>
+        <p><b>Behavior:</b> the aware planner never took an oblique look within ±45° of the sun; the blind one did 42% of the time. It keeps the sun at its side or back, the rule from the analysis, without being told.</p>
+        <p><b>Speed:</b> significant with the sun at 60° (24.8 vs 38.8 s, p = 0.03) and calm water (14.4 vs 26.4 s, p = 0.004), borderline at 10 m/s wind (37.4 vs 53.2 s, p = 0.07), not significant at baseline (24.0 vs 34.6 s, p = 0.12). With the sun behind the beach they were the same (24.8 vs 23.5 s), which is the sanity check: no glare, no difference. A free-flying drone avoids most glint by accident, because a steep look rarely reaches the specular point 43 m away.</p>
+        <figure><img src="/figures/fig_calibration.png" alt="Calibration"><figcaption>Probability each filter puts within 12 m of the real swimmer, same measurements. Left: fixed-hover data. Right: glare-blind planner data.</figcaption></figure>
+        <p><b>Belief:</b> on the hover's data the blind filter's log-probability at the truth averages $e^{-6.2}$ against $e^{-3.6}$, about 13 times lower. It becomes sure the swimmer is <i>not</i> in the one place the camera can't see. On the blind planner's own data the gap is smaller (a factor of 1.4) but goes the same way.</p>
+        <div class="callout">Honest summary: modeling glare always helps the drone avoid the sun and keeps the belief honest. It makes detection significantly faster only when the sun is high or the sea is calm.</div>
+      </section>
+
+      <section id="results-mission">
+        <h2>One mission up close (showcase seed 1004)</h2>
+        <figure><img src="/figures/fig_belief_snapshots.png" alt="Belief snapshots"><figcaption>The planner's belief through one baseline mission. A misclassified normal swimmer causes a small spike near (135, 18); the planner checks it and it fades. The real swimmer is declared 28 s after onset.</figcaption></figure>
+        <figure><img src="/figures/fig_trajectories.png" alt="Trajectories"><figcaption>All four methods on the same seed. This seed happens to favor the glare-blind planner (found 3 s after onset, a lucky first look), which is exactly why we ran 100 missions.</figcaption></figure>
+      </section>
+
+      <section id="results-limits">
+        <h2>Limitations</h2>
+        <ul>
+          <li>$L_0$, $c_w$ and $n_{50}$ are reasonable guesses, not calibrated. The glare benefit depends most on $L_0$.</li>
+          <li>The filter gets the true current field and the true onset hazard, so its prediction is better than a real system's.</li>
+          <li>Waves are independent from look to look, but real crests last a few seconds, so the filter is somewhat overconfident.</li>
+          <li>Persistent misclassification of a normal swimmer is an unmodeled correlation (the planner's extra false alarms).</li>
+          <li>The planner is greedy over 2 s and ignores battery; it can wander when the belief is flat.</li>
+          <li>No integral action in the PD loop, so a 1–2 m wind offset remains.</li>
+          <li>Everything is simulated. The detector is a probability model, not a trained network on real footage.</li>
+        </ul>
+      </section>
+
+      <section id="results-video">
+        <h2>Demo video</h2>
+        <video src="/media/demo_walkthrough.mp4" controls preload="metadata"></video>
+        <p><small>media/demo_walkthrough.mp4: a recording of the live demo (seed 1086) in the baseline, high-sun and sun-behind-the-beach conditions.</small></p>
+      </section>
+    </article>
+  </div>
+</div>
+
+<script src="physics.js"></script>
+<script src="demo.js"></script>
+<script src="tabs.js"></script>
+</body>
+</html>
